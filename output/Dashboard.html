@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StyleKart Returns Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F7F5F2;
+    --surface: #FFFFFF;
+    --border: #E8E4DF;
+    --text: #1A1714;
+    --muted: #7A736C;
+    --urgent: #C0392B;
+    --urgent-bg: #FDF0EF;
+    --urgent-border: #F5C6C2;
+    --high: #D35400;
+    --high-bg: #FDF4EE;
+    --high-border: #F5D5BB;
+    --medium: #B7860B;
+    --medium-bg: #FDFAEE;
+    --medium-border: #F0DFA0;
+    --ok: #27AE60;
+    --ok-bg: #EFF9F4;
+    --accent: #2C3E8C;
+    --accent-light: #EEF1FB;
+    --reason-size: #7B52AB;
+    --reason-shown: #E84393;
+    --reason-quality: #E74C3C;
+    --reason-changed: #2980B9;
+    --reason-logistics: #16A085;
+    --reason-wrong: #8E44AD;
+    --reason-review: #95A5A6;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--text);
+    color: white;
+    padding: 28px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header .logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 22px;
+    letter-spacing: 0.5px;
+  }
+  header .logo span { color: #A8C4E0; }
+  header .meta { font-size: 12px; color: #9B9490; }
+
+  /* ── Layout ── */
+  main { max-width: 1280px; margin: 0 auto; padding: 32px 40px 60px; }
+
+  section { margin-bottom: 40px; }
+  h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 20px;
+    margin-bottom: 16px;
+    color: var(--text);
+  }
+  h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin-bottom: 12px; }
+
+  /* ── KPI Cards ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+  }
+  .kpi .label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin-bottom: 8px; }
+  .kpi .value { font-family: 'DM Serif Display', serif; font-size: 32px; }
+  .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .kpi.urgent { border-left: 4px solid var(--urgent); background: var(--urgent-bg); }
+  .kpi.urgent .value { color: var(--urgent); }
+  .kpi.high { border-left: 4px solid var(--high); background: var(--high-bg); }
+  .kpi.high .value { color: var(--high); }
+  .kpi.accent { border-left: 4px solid var(--accent); background: var(--accent-light); }
+  .kpi.accent .value { color: var(--accent); }
+
+  /* ── Two-col layout ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+  }
+
+  /* ── Reason bars ── */
+  .reason-bars { display: flex; flex-direction: column; gap: 10px; }
+  .reason-row { display: flex; align-items: center; gap: 12px; }
+  .reason-row .name { width: 130px; font-size: 12px; font-weight: 500; flex-shrink: 0; }
+  .reason-row .bar-wrap { flex: 1; background: var(--bg); border-radius: 4px; height: 10px; overflow: hidden; }
+  .reason-row .bar { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
+  .reason-row .count { width: 50px; text-align: right; font-size: 12px; color: var(--muted); }
+
+  /* ── Filters ── */
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .filter-btn {
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .filter-btn:hover { background: var(--bg); }
+  .filter-btn.active { background: var(--text); color: white; border-color: var(--text); }
+  .filter-btn.urgent.active { background: var(--urgent); border-color: var(--urgent); }
+  .filter-btn.high.active { background: var(--high); border-color: var(--high); }
+
+  /* ── Table ── */
+  .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); }
+  thead th {
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--muted);
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  thead th.sortable { cursor: pointer; user-select: none; }
+  thead th.sortable:hover { color: var(--text); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: #FAFAF9; }
+  tbody td { padding: 12px 14px; vertical-align: middle; }
+
+  .product-name { font-weight: 500; font-size: 13px; }
+  .sk-code { font-size: 11px; color: var(--muted); margin-top: 2px; font-family: monospace; }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+  .badge.URGENT { background: var(--urgent-bg); color: var(--urgent); border: 1px solid var(--urgent-border); }
+  .badge.HIGH { background: var(--high-bg); color: var(--high); border: 1px solid var(--high-border); }
+  .badge.MEDIUM { background: var(--medium-bg); color: var(--medium); border: 1px solid var(--medium-border); }
+  .badge.none { background: var(--ok-bg); color: var(--ok); border: 1px solid #B8E8CB; }
+
+  .reason-chip {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .reason-chip.SIZE_ISSUE      { background: #F3EEF9; color: var(--reason-size); }
+  .reason-chip.NOT_AS_SHOWN    { background: #FEF0F7; color: var(--reason-shown); }
+  .reason-chip.QUALITY_DEFECT  { background: #FEF0EF; color: var(--reason-quality); }
+  .reason-chip.CHANGED_MIND    { background: #EEF6FD; color: var(--reason-changed); }
+  .reason-chip.LOGISTICS       { background: #EEF9F7; color: var(--reason-logistics); }
+  .reason-chip.WRONG_PRODUCT   { background: #F5EEF9; color: var(--reason-wrong); }
+  .reason-chip.NEEDS_REVIEW, .reason-chip.UNKNOWN { background: #F4F4F4; color: var(--muted); }
+
+  .rate-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rate-fill {
+    height: 6px;
+    border-radius: 3px;
+    width: 60px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .rate-fill-inner {
+    height: 100%;
+    border-radius: 3px;
+  }
+  .rate-label { font-size: 12px; font-weight: 500; }
+
+  /* ── Action panel ── */
+  .action-row {
+    display: none;
+    background: #FAFAF9;
+  }
+  .action-row.open { display: table-row; }
+  .action-inner {
+    padding: 16px 20px 20px 48px;
+    border-top: 1px dashed var(--border);
+  }
+  .action-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+  .action-item {
+    border-radius: 8px;
+    padding: 12px 16px;
+    border: 1px solid;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .action-item.URGENT { background: var(--urgent-bg); border-color: var(--urgent-border); }
+  .action-item.HIGH   { background: var(--high-bg); border-color: var(--high-border); }
+  .action-item.MEDIUM { background: var(--medium-bg); border-color: var(--medium-border); }
+  .action-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .action-content .action-desc { font-weight: 500; font-size: 13px; margin-bottom: 4px; }
+  .action-content .action-reason { font-size: 12px; color: var(--muted); }
+  .action-content .action-rule { font-size: 10px; font-family: monospace; color: var(--muted); margin-top: 4px; }
+
+  .expand-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--accent);
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .expand-btn:hover { text-decoration: underline; }
+
+  .no-chart { color: var(--urgent); font-weight: 600; font-size: 11px; }
+  .has-chart { color: var(--ok); font-size: 11px; }
+
+  .margin-neg { color: var(--urgent); font-weight: 600; }
+  .margin-ok { color: var(--ok); }
+
+  /* ── Data quality banner ── */
+  .dq-banner {
+    background: var(--medium-bg);
+    border: 1px solid var(--medium-border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.7;
+  }
+  .dq-banner strong { color: var(--medium); }
+
+  /* ── Empty state ── */
+  .empty { padding: 40px; text-align: center; color: var(--muted); }
+
+  /* ── Pagination ── */
+  .pagination { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; }
+  .page-btn {
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface);
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+  }
+  .page-btn:hover { background: var(--bg); }
+  .page-btn.active { background: var(--text); color: white; border-color: var(--text); }
+  .page-info { font-size: 12px; color: var(--muted); }
+
+  .search-input {
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    background: var(--surface);
+    width: 260px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+
+  .toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Style<span>Kart</span> Returns Intelligence</div>
+    <div class="meta" id="generated-meta"></div>
+  </div>
+  <div class="meta">February 2026 · Powered by Returns Intelligence Engine</div>
+</header>
+
+<main>
+
+  <!-- KPIs -->
+  <section>
+    <h2>Overview</h2>
+    <div class="kpi-grid" id="kpi-grid"></div>
+  </section>
+
+  <!-- Reason distribution + data quality -->
+  <section>
+    <div class="two-col">
+      <div class="card">
+        <h3>Return Reason Breakdown</h3>
+        <div class="reason-bars" id="reason-bars"></div>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:16px">
+          <h3>SKU Resolution</h3>
+          <p style="font-size:13px;line-height:1.8;color:var(--muted)">
+            <strong id="sku-resolved" style="color:var(--text);font-size:18px;font-family:'DM Serif Display',serif"></strong> previously unmapped Myntra returns were resolved using fuzzy product-name matching.<br>
+            SKU traceability: <strong style="color:var(--ok)">100%</strong>
+          </p>
+        </div>
+        <div class="dq-banner">
+          <strong>⚠ Data quality notes</strong><br>
+          Myntra revenue in Sales_Dashboard is inflated ~15–18% (cancelled orders double-counted).<br>
+          Ajio return codes: 0 mapped — Ajio resets IDs on every re-upload.<br>
+          <span id='needs-review-count'></span> return reasons flagged as <em>Needs Review</em> — low-confidence matches, candidates for LLM batch.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Products table -->
+  <section>
+    <h2>Product Recommendations</h2>
+    <div class="toolbar">
+      <div class="filters" id="severity-filters"></div>
+      <input class="search-input" type="text" id="search" placeholder="Search product name or SKU…">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th class="sortable" data-col="return_rate">Return Rate ↕</th>
+            <th>Top Reason</th>
+            <th class="sortable" data-col="refunds">Refunds (Rs) ↕</th>
+            <th>Non-sellable</th>
+            <th>Size Chart</th>
+            <th>Margin/unit</th>
+            <th>Severity</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="product-tbody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </section>
+
+</main>
+
+<script>
+const PAGE_SIZE = 20;
+let allProducts = [];
+let filtered = [];
+let currentPage = 1;
+let sortCol = null;
+let sortDir = 1;
+let severityFilter = 'ALL';
+let searchQuery = '';
+
+const REASON_COLORS = {
+  SIZE_ISSUE: '#7B52AB', NOT_AS_SHOWN: '#E84393', QUALITY_DEFECT: '#E74C3C',
+  CHANGED_MIND: '#2980B9', LOGISTICS: '#16A085', WRONG_PRODUCT: '#8E44AD',
+  NEEDS_REVIEW: '#95A5A6', UNKNOWN: '#95A5A6'
+};
+
+const ACTION_ICONS = {
+  DELIST_REVIEW: '🚫', FIX_LISTING: '✏️', QUALITY_AUDIT: '🔬', PRICING_REVIEW: '💰'
+};
+
+function getSeverity(product) {
+  if (!product.actions.length) return 'none';
+  const sevs = product.actions.map(a => a.severity);
+  if (sevs.includes('URGENT')) return 'URGENT';
+  if (sevs.includes('HIGH')) return 'HIGH';
+  return 'MEDIUM';
+}
+
+function rateColor(rate) {
+  if (rate >= 45) return '#C0392B';
+  if (rate >= 30) return '#D35400';
+  if (rate >= 15) return '#B7860B';
+  return '#27AE60';
+}
+
+function fmt(n) {
+  if (n == null) return '—';
+  return '₹' + Number(n).toLocaleString('en-IN');
+}
+
+function applyFilters() {
+  filtered = allProducts.filter(p => {
+    const sev = getSeverity(p);
+    if (severityFilter !== 'ALL' && sev !== severityFilter) return false;
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      if (!p.name.toLowerCase().includes(q) && !p.sk_code.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+  if (sortCol) {
+    filtered.sort((a, b) => {
+      const av = a[sortCol] ?? -Infinity;
+      const bv = b[sortCol] ?? -Infinity;
+      return (av - bv) * sortDir;
+    });
+  }
+  currentPage = 1;
+  renderTable();
+  renderPagination();
+}
+
+function renderTable() {
+  const tbody = document.getElementById('product-tbody');
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const page = filtered.slice(start, start + PAGE_SIZE);
+
+  if (!page.length) {
+    tbody.innerHTML = '<tr><td colspan="9"><div class="empty">No products match the current filters.</div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = '';
+  page.forEach((p, i) => {
+    const globalIdx = start + i;
+    const sev = getSeverity(p);
+    const color = rateColor(p.return_rate);
+    const marginHtml = p.margin == null ? '<span style="color:var(--muted)">—</span>'
+      : p.margin <= 0
+        ? `<span class="margin-neg">₹${p.margin}</span>`
+        : `<span class="margin-ok">₹${p.margin.toLocaleString('en-IN')}</span>`;
+
+    const tr = document.createElement('tr');
+    tr.style.cursor = 'pointer';
+    tr.innerHTML = `
+      <td>
+        <div class="product-name">${p.name}</div>
+        <div class="sk-code">${p.sk_code}</div>
+      </td>
+      <td>
+        <div class="rate-bar">
+          <div class="rate-fill">
+            <div class="rate-fill-inner" style="width:${Math.min(p.return_rate,100)}%;background:${color}"></div>
+          </div>
+          <span class="rate-label" style="color:${color}">${p.return_rate}%</span>
+        </div>
+      </td>
+      <td><span class="reason-chip ${p.dominant_reason}">${p.dominant_reason.replace(/_/g,' ')} ${p.dominant_share}%</span></td>
+      <td style="font-size:13px">${fmt(p.refunds)}</td>
+      <td style="font-size:12px;color:${p.non_sellable_rate > 30 ? 'var(--urgent)' : 'var(--muted)'};font-weight:${p.non_sellable_rate > 30 ? 600 : 400}">${p.non_sellable_rate}%</td>
+      <td>${p.has_size_chart ? '<span class="has-chart">✓ Yes</span>' : '<span class="no-chart">✗ No</span>'}</td>
+      <td>${marginHtml}</td>
+      <td>${sev !== 'none' ? `<span class="badge ${sev}">${sev}</span>` : '<span class="badge none">OK</span>'}</td>
+      <td>
+        ${p.actions.length
+          ? `<button class="expand-btn" onclick="toggleActions(event, ${globalIdx})">
+              <span id="arrow-${globalIdx}">▶</span> ${p.actions.length} action${p.actions.length > 1 ? 's' : ''}
+            </button>`
+          : '<span style="color:var(--muted);font-size:12px">—</span>'}
+      </td>`;
+    tbody.appendChild(tr);
+
+    // Action detail row
+    const ar = document.createElement('tr');
+    ar.classList.add('action-row');
+    ar.id = `actions-${globalIdx}`;
+    if (p.actions.length) {
+      ar.innerHTML = `<td colspan="9"><div class="action-inner">
+        <h3>Recommended Actions</h3>
+        <div class="action-list">
+          ${p.actions.map(a => `
+            <div class="action-item ${a.severity}">
+              <div class="action-icon">${ACTION_ICONS[a.type] || '•'}</div>
+              <div class="action-content">
+                <div class="action-desc">${a.desc}</div>
+                <div class="action-reason">${a.reason}</div>
+                <div class="action-rule">Rule ${a.rule} · ${a.type}</div>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div></td>`;
+    }
+    tbody.appendChild(ar);
+  });
+}
+
+function toggleActions(e, idx) {
+  e.stopPropagation();
+  const row = document.getElementById(`actions-${idx}`);
+  const arrow = document.getElementById(`arrow-${idx}`);
+  const open = row.classList.toggle('open');
+  arrow.textContent = open ? '▼' : '▶';
+}
+
+function renderPagination() {
+  const total = Math.ceil(filtered.length / PAGE_SIZE);
+  const el = document.getElementById('pagination');
+  if (total <= 1) { el.innerHTML = `<span class="page-info">${filtered.length} products</span>`; return; }
+
+  let html = `<span class="page-info">${filtered.length} products</span>`;
+  html += `<button class="page-btn" onclick="gotoPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>‹</button>`;
+  for (let i = 1; i <= total; i++) {
+    if (i === 1 || i === total || Math.abs(i - currentPage) <= 2) {
+      html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="gotoPage(${i})">${i}</button>`;
+    } else if (Math.abs(i - currentPage) === 3) {
+      html += `<span class="page-info">…</span>`;
+    }
+  }
+  html += `<button class="page-btn" onclick="gotoPage(${currentPage + 1})" ${currentPage === total ? 'disabled' : ''}>›</button>`;
+  el.innerHTML = html;
+}
+
+function gotoPage(p) {
+  const total = Math.ceil(filtered.length / PAGE_SIZE);
+  if (p < 1 || p > total) return;
+  currentPage = p;
+  renderTable();
+  renderPagination();
+}
+
+function renderKPIs(summary) {
+  const grid = document.getElementById('kpi-grid');
+  const items = [
+    { label: 'Total Returns', value: summary.total_returns.toLocaleString('en-IN'), sub: 'February 2026', cls: '' },
+    { label: 'Total Refunds', value: '₹' + (summary.total_refunds/100000).toFixed(1) + 'L', sub: 'gross refund value', cls: '' },
+    { label: 'Urgent Products', value: summary.urgent_products, sub: 'need immediate action', cls: 'urgent' },
+    { label: 'High Priority', value: summary.high_products, sub: 'need attention', cls: 'high' },
+    { label: 'Non-sellable Returns', value: summary.non_sellable, sub: 'full write-offs', cls: '' },
+    { label: 'Oversell Risk', value: summary.oversell_risk + '/' + summary.total_skus, sub: 'SKUs at risk', cls: 'accent' },
+    { label: 'SKUs Resolved', value: summary.sku_resolved, sub: 'unmapped returns fixed', cls: 'accent' },
+    { label: 'SKU Traceability', value: '100%', sub: 'after resolution', cls: '' },
+  ];
+  grid.innerHTML = items.map(it => `
+    <div class="kpi ${it.cls}">
+      <div class="label">${it.label}</div>
+      <div class="value">${it.value}</div>
+      <div class="sub">${it.sub}</div>
+    </div>`).join('');
+}
+
+function renderReasonBars(dist, total) {
+  const el = document.getElementById('reason-bars');
+  const max = Math.max(...Object.values(dist));
+  el.innerHTML = Object.entries(dist).map(([reason, count]) => {
+    const color = REASON_COLORS[reason] || '#95A5A6';
+    const pct = Math.round(count / max * 100);
+    return `<div class="reason-row">
+      <span class="name">${reason === 'NEEDS_REVIEW' ? '⚠ Needs Review' : reason.replace(/_/g,' ')}</span>
+      <div class="bar-wrap"><div class="bar" style="width:${pct}%;background:${color}"></div></div>
+      <span class="count">${count}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderFilters() {
+  const filters = document.getElementById('severity-filters');
+  const opts = [
+    { key: 'ALL', label: 'All Products' },
+    { key: 'URGENT', label: '🔴 Urgent' },
+    { key: 'HIGH', label: '🟠 High' },
+    { key: 'MEDIUM', label: '🟡 Medium' },
+    { key: 'none', label: '✅ OK' },
+  ];
+  filters.innerHTML = opts.map(o =>
+    `<button class="filter-btn ${o.key} ${severityFilter === o.key ? 'active' : ''}"
+       onclick="setSeverity('${o.key}')">${o.label}</button>`
+  ).join('');
+}
+
+function setSeverity(s) {
+  severityFilter = s;
+  renderFilters();
+  applyFilters();
+}
+
+// Sorting
+document.addEventListener('click', e => {
+  const th = e.target.closest('th.sortable');
+  if (!th) return;
+  const col = th.dataset.col;
+  if (sortCol === col) sortDir *= -1;
+  else { sortCol = col; sortDir = -1; }
+  applyFilters();
+});
+
+// Search
+document.getElementById('search').addEventListener('input', e => {
+  searchQuery = e.target.value.trim();
+  applyFilters();
+});
+
+// Load data
+fetch('dashboard_data.json')
+  .then(r => r.json())
+  .then(data => {
+    document.getElementById('generated-meta').textContent = 'Generated ' + data.generated;
+    document.getElementById('sku-resolved').textContent = data.summary.sku_resolved;
+    allProducts = data.products;
+    renderKPIs(data.summary);
+    const nrCount = data.reason_dist['NEEDS_REVIEW'] || 0;
+    const nrEl = document.getElementById('needs-review-count');
+    if (nrEl) nrEl.textContent = nrCount;
+    renderReasonBars(data.reason_dist, data.summary.total_returns);
+    renderFilters();
+    applyFilters();
+  })
+  .catch(() => {
+    document.body.innerHTML += '<div style="padding:40px;color:red">⚠ Could not load dashboard_data.json. Make sure you run <code>python main.py</code> first and open this file from the <code>output/</code> folder.</div>';
+  });
+</script>
+</body>
+</html>
