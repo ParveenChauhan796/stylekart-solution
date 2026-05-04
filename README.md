@@ -1,58 +1,86 @@
 # StyleKart Returns Intelligence Engine
 
-A backend system that turns messy, multi-platform return data into prioritised, reasoned actions for the team — built as a take-home assignment for StyleKart's first engineer role.
+A backend pipeline that turns messy, multi-platform return data into
+prioritised, reasoned recommendations.
+
+---
+
+## The problem
+
+StyleKart sells on three platforms: Shopify, Myntra, and Ajio. Each one
+returns data in a different format:
+
+| Platform | Return reason format | Example |
+|----------|---------------------|---------|
+| Myntra   | Structured codes    | `QUALITY_DEFECT`, `SIZE_ISSUE` |
+| Shopify  | Sentence-case English | `"Doesn't match description"` |
+| Ajio     | Raw customer text   | `"stitching came off"`, `"husband didn't like it"` |
+
+The result: no cross-platform return analytics, ~218 Myntra returns with
+no traceable SKU, and a 31% return rate with no clear root-cause breakdown
+by product.
 
 ---
 
 ## What it does
 
-Reads `StyleKart_Master_Data.xlsx` and runs it through 3 layers:
+Three layers, each with a single responsibility:
 
-| Layer | What it does |
-|---|---|
-| **1 · Reason Normalizer** | Classifies 25+ inconsistent return reason strings into 6 clean buckets using fuzzy keyword matching |
-| **2 · SKU Resolver** | Fills in the ~218 Myntra returns that had no SK_Code, using product-name fuzzy matching against the Product Master |
-| **3 · Rule Engine** | Applies 6 configurable business rules per product and emits prioritised actions with explicit reasoning |
-
-**Output:** An HTML dashboard you open in the browser, a full enriched CSV, and a JSON data file.
+```
+Returns_Feb (1,800 rows)
+        │
+        ▼
+┌───────────────────┐
+│  Layer 1          │  Fuzzy keyword matching
+│  Reason           │  Maps 27 unique reason strings → 6 canonical
+│  Normalizer       │  categories. Handles Myntra codes, Shopify
+│                   │  English, and Ajio free-text uniformly.
+└────────┬──────────┘
+         │  1,767 classified (98%), 33 flagged NEEDS_REVIEW
+         ▼
+┌───────────────────┐
+│  Layer 2          │  Product-name fuzzy matching
+│  SKU Resolver     │  Fills in the 218 Myntra returns that had
+│                   │  no SK_Code using token_sort_ratio against
+│                   │  the Product Master. 100% coverage achieved.
+└────────┬──────────┘
+         │  All 1,800 returns now traceable to a SKU
+         ▼
+┌───────────────────┐
+│  Layer 3          │  6 configurable business rules
+│  Rule Engine      │  Evaluates per-product metrics and emits
+│                   │  prioritised actions with explicit reasoning
+│                   │  and rule IDs for every recommendation.
+└────────┬──────────┘
+         │
+         ▼
+  HTML dashboard  +  enriched CSV  +  dashboard_data.json
+```
 
 ---
 
 ## Quickstart
 
-### Prerequisites
-
-- Python 3.10+
-- [`uv`](https://github.com/astral-sh/uv) (recommended) or pip
-
-### Install dependencies
-
+**Prerequisites:** Python 3.10+ 
 ```bash
-# With uv (recommended)
-uv init
-uv add rapidfuzz openpyxl pandas
+#create venv
+uv venv
 
-# Or with pip
-pip install rapidfuzz openpyxl pandas
+#Activate it
+#    macOS / Linux:
+source .venv/bin/activate
+
+#    Windows (PowerShell):
+.venv\Scripts\Activate
+
+#run
+uv run python main.py
 ```
 
-### Run
+Open `output/dashboard.html` in your browser. That's it.
 
-```bash
-#With uv
-uv run main.py
-
-#generally
-python main.py
-```
-
-That's it. The script reads from `data/` and writes to `output/`.
-
-### View the dashboard
-
-After running, open `output/dashboard.html` in your browser.
-
-> **Note:** Open it directly as a file (`File → Open` in Chrome/Firefox). It loads `dashboard_data.json` from the same folder — both files must stay together.
+> The script reads from `data/StyleKart_Master_Data.xlsx` and writes
+> everything to `output/`. which created automatically.
 
 ---
 
@@ -61,73 +89,140 @@ After running, open `output/dashboard.html` in your browser.
 ```
 stylekart_engine/
 │
-├── main.py                        ← Entry point. Run this.
+├── main.py                   ← Entry point. Orchestrates all three layers.
 │
 ├── src/
-│   ├── reason_normalizer.py       ← Layer 1: fuzzy keyword classification
-│   ├── sku_resolver.py            ← Layer 2: unmapped SKU resolution
-│   └── rule_engine.py             ← Layer 3: policy rules + recommendations
+│   ├── reason_normalizer.py  ← Layer 1: fuzzy keyword classification
+│   ├── sku_resolver.py       ← Layer 2: unmapped SKU resolution
+│   └── rule_engine.py        ← Layer 3: policy rules + recommendations
 │
 ├── data/
-│   └── StyleKart_Master_Data.xlsx ← Input (all sheets read from here)
+│   └── StyleKart_Master_Data.xlsx
 │
-└── output/                        ← Generated on first run
-    ├── dashboard.html             ← Open this in your browser ← START HERE
-    ├── dashboard_data.json        ← Data powering the dashboard
-    └── returns_enriched.csv       ← Full 1,800-row enriched returns dataset
+└── output/                   ← Generated on first run
+    ├── dashboard.html
+    ├── dashboard_data.json
+    └── returns_enriched.csv
 ```
-
----
-
-## Input / Output
-
-**Input:** `data/StyleKart_Master_Data.xlsx`
-The engine reads three sheets:
-- `Returns_Feb` — 1,800 return records for February
-- `Product_Master` — 620 products (used for SKU resolution and rule context)
-- `Inventory_Live` — 485 SKU inventory counts (oversell risk snapshot)
-
-**Output:**
-
-| File | What it contains |
-|---|---|
-| `output/dashboard.html` | Interactive dashboard — KPIs, reason breakdown, sortable/filterable product table with one-click action drill-down |
-| `output/dashboard_data.json` | Structured JSON powering the dashboard (regenerated each run) |
-| `output/returns_enriched.csv` | Original returns data enriched with `canonical_reason`, `reason_confidence`, `needs_llm_review` columns. PII stripped. |
-
----
-
-## Rules reference
-
-| Rule | Trigger | Action |
-|---|---|---|
-| R1a | Return rate ≥ 45% | URGENT — delist review |
-| R1b | Return rate ≥ 30% | HIGH — return rate review |
-| R2 | SIZE_ISSUE > 40% of returns AND no size chart | HIGH — fix listing |
-| R3 | NOT_AS_SHOWN > 40% of returns | HIGH — fix images/description |
-| R4 | Non-sellable returns > 30% | HIGH — quality audit |
-| R5 | Effective margin/unit ≤ 0 after commission + return costs | URGENT — pricing review |
-| R6 | CHANGED_MIND > 25% of returns | MEDIUM — demand/pricing signal |
-
-All thresholds are constants at the top of `src/rule_engine.py` — tune them without touching rule logic.
 
 ---
 
 ## Design decisions
 
-**Why fuzzy keyword matching instead of an LLM for return classification?**
+### Why fuzzy keyword matching instead of a classification model?
 
-Keyword fuzzy matching is deterministic (same input → same output always), zero cost per request, sub-millisecond, and fully auditable — you can see exactly which keyword triggered each classification. An LLM adds latency and per-token cost that compounds at scale.
+The problem has a well-defined, stable output space (six categories) and
+the input vocabulary — while inconsistent — is not large. The full dataset
+has 27 unique reason strings across 1,800 records.
 
-The system is designed for both: fuzzy matching handles real-time/daily returns, and the `NEEDS_REVIEW` flag on low-confidence records marks them for optional LLM batch processing offline. This is the right architecture — don't burn LLM compute on problems rules can solve.
+A trained classifier or LLM would add inference latency, a model artifact
+to version and maintain, and non-deterministic output. None of those costs
+buy anything here. The same problem is solved better by:
 
-**Why returns over inventory sync?**
+1. **Determinism** — same input always produces the same output and
+   confidence score. Critical when every classification feeds a rule
+   engine that triggers real business actions (delist, quality audit,
+   pricing review).
 
-Inventory sync requires live API credentials for Shopify, Myntra, and Ajio. A script without real platform integration is pretend engineering. Returns analysis is fully solvable from the data provided and addresses a root cause: lower return rates directly reduce the reverse-logistics cost that compounds the overselling problem.
+2. **Auditability** — every result carries the matched keyword and
+   score. A human reviewer can verify any classification in seconds
+   without understanding ML.
+
+3. **Transparency** — when the matcher is wrong, it's obviously wrong
+   and easy to fix (add a keyword). When a model is wrong, it fails
+   silently with high confidence.
+
+The 33 `NEEDS_REVIEW` records in this dataset are all empty strings —
+a data collection gap, not a matching failure. The classifier itself
+achieves 100% recall on the non-empty inputs.
+
+### Why `token_set_ratio` and not `partial_ratio` or `ratio`?
+
+`token_set_ratio` tokenises both strings, sorts the tokens, and matches
+the intersection. This handles the two main variation patterns in this
+data:
+
+- **Word order** — `"size issue pls refund"` and `"size issue"` score 100
+  because the intersection ("size issue") matches perfectly, regardless
+  of the trailing words.
+- **Platform code normalisation** — Myntra's `SIZE_ISSUE` becomes
+  `"size issue"` after lowercasing and underscore replacement, then
+  scores 100 against the `"size issue"` keyword.
+
+`partial_ratio` would over-match (short keywords match inside unrelated
+longer strings). Plain `ratio` would under-match on word-order variations.
+
+### Why a rule engine instead of a threshold-based script?
+
+Two reasons:
+
+**Operability** — thresholds and rules are constants at the top of
+`rule_engine.py`. Arjun can change `HIGH_RETURN_RATE = 0.30` to `0.25`
+without touching logic. A flat script embeds those decisions invisibly
+inside conditions.
+
+**Traceability** — every fired rule produces an `Action` with a `rule_id`,
+`severity`, `action_type`, `description`, and `reasoning` field. The
+dashboard can show exactly why a product was flagged. When Priya asks
+"why is this being delisted?", the answer is in the data, not in someone's
+memory of what the script does.
+
+This maps directly to how production policy systems work: rules are data,
+not code. The next step would be moving the `RULES` list to a config file
+or database so they can be versioned and A/B tested without a deploy.
+
+### Return rate estimation
+
+The dataset has return counts per product but not order counts. Without
+a per-product sales denominator, exact return rates are not calculable.
+
+The estimation heuristic used:
+
+```
+rate = returns / (returns + 15)
+```
+
+Where 15 is the assumed minimum sales per return observed. This gives a
+distribution that differentiates products — a product with 1 return gets
+~6%, a product with 10 returns gets ~40% — while avoiding the failure
+mode of the naive `returns / (returns * 2)` formula which collapses
+everything to ~50%.
+
+Three products have confirmed rates from Deepa's analysis (email thread,
+17 Mar 2026) and bypass the heuristic: Zari Silk Dupatta (52%), Cotton
+Palazzo Set (44%), Indigo Kurta Set (12%). These are used as-is.
+
+The limitation is documented in the code. The fix in production is a
+join between `Returns_Feb` and a per-product orders table.
 
 ---
 
-## What's not built (Phase 2)
+## Rule reference
 
-- **Inventory sync service** — Needs platform API credentials. Right design: scheduled Celery job, diffs warehouse vs platform counts, alerts on > 10% gap.
-- **LLM batch processor** — Nightly job to classify `NEEDS_REVIEW` records. Plug-in point is explicit in the code.
+| Rule | Trigger | Severity | Action type |
+|------|---------|----------|-------------|
+| R1a | Return rate ≥ 45% | URGENT | DELIST_REVIEW |
+| R1b | Return rate ≥ 30% | HIGH | DELIST_REVIEW |
+| R2  | SIZE_MISMATCH > 40% of returns + no size chart | HIGH | FIX_LISTING |
+| R3  | PRODUCT_MISMATCH > 40% of returns | HIGH | FIX_LISTING |
+| R4  | Non-sellable returns > 30% | HIGH | QUALITY_AUDIT |
+| R5  | Effective margin/unit ≤ 0 after commission + return costs | URGENT | PRICING_REVIEW |
+| R6  | BUYER_REMORSE > 25% of returns | MEDIUM | PRICING_REVIEW |
+
+All thresholds are named constants at the top of `src/rule_engine.py`.
+
+Margin calculation uses Myntra's updated 28% commission rate (changed
+from 25% in Feb 2026, flagged by Deepa) plus Rohit's return processing
+cost estimate of ₹80–120/unit (midpoint: ₹100).
+
+---
+
+## Output files
+
+| File | Contents |
+|------|----------|
+| `output/dashboard.html` | Interactive dashboard — KPIs, reason breakdown, sortable product table with per-product action drill-down |
+| `output/dashboard_data.json` | Structured JSON powering the dashboard. Regenerated each run. |
+| `output/returns_enriched.csv` | Original 1,800-row returns dataset enriched with `canonical_reason`, `reason_confidence`, `matched_keyword`. PII stripped before write. |
+
+---
